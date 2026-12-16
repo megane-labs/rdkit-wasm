@@ -45,7 +45,7 @@ export interface RDKit {
 }
 
 export interface ModuleOptions {
-  /** Where the Emscripten glue should fetch `megane-rdkit.wasm` from. */
+  /** Where the Emscripten glue should fetch `rdkit-wasm.wasm` from. */
   locateFile?: (path: string, prefix: string) => string;
   [key: string]: unknown;
 }

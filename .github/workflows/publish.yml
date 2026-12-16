@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   publish:
-    name: Publish megane-rdkit
+    name: Publish rdkit-wasm
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -58,7 +58,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .deps
-          key: megane-rdkit-deps-${{ github.event.repository.name }}-${{ runner.os }}-${{ env.RDKIT_TAG }}-${{ env.BOOST_VERSION }}-${{ env.ZLIB_TAG }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('scripts/build.sh') }}
+          key: rdkit-wasm-deps-${{ github.event.repository.name }}-${{ runner.os }}-${{ env.RDKIT_TAG }}-${{ env.BOOST_VERSION }}-${{ env.ZLIB_TAG }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('scripts/build.sh') }}
 
       - name: Build
         run: bash scripts/build.sh
@@ -66,9 +66,9 @@ jobs:
       - name: Pack
         run: |
           npm pack
-          tar tzf megane-rdkit-*.tgz | tee pack.txt
-          grep -q 'package/dist/megane-rdkit.wasm' pack.txt
-          grep -q 'package/dist/megane-rdkit.mjs' pack.txt
+          tar tzf rdkit-wasm-*.tgz | tee pack.txt
+          grep -q 'package/dist/rdkit-wasm.wasm' pack.txt
+          grep -q 'package/dist/rdkit-wasm.mjs' pack.txt
           grep -q 'package/THIRD_PARTY_LICENSES.md' pack.txt
 
       - name: Publish to npm
@@ -82,7 +82,7 @@ jobs:
           else
             echo "No NPM_TOKEN secret: relying on npm trusted publishing (OIDC)"
           fi
-          npm publish megane-rdkit-*.tgz
+          npm publish rdkit-wasm-*.tgz
 
       - name: GitHub release
         if: github.event_name == 'push'
@@ -91,5 +91,5 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             --title "${GITHUB_REF_NAME}" \
-            --notes "megane-rdkit ${GITHUB_REF_NAME} (RDKit ${RDKIT_TAG}). Published to npm as megane-rdkit@${GITHUB_REF_NAME#v}." \
-            megane-rdkit-*.tgz dist/megane-rdkit.mjs dist/megane-rdkit.wasm
+            --notes "rdkit-wasm ${GITHUB_REF_NAME} (RDKit ${RDKIT_TAG}). Published to npm as rdkit-wasm@${GITHUB_REF_NAME#v}." \
+            rdkit-wasm-*.tgz dist/rdkit-wasm.mjs dist/rdkit-wasm.wasm

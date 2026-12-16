@@ -1,12 +1,12 @@
 /**
- * Loader for the megane-rdkit WebAssembly module built by scripts/build.sh.
+ * Loader for the rdkit-wasm WebAssembly module built by scripts/build.sh.
  *
  * The wasm module speaks strings (input, JSON options, JSON result); this file
  * turns that into a typed call and raises the module's error field as a real
  * Error. Run it in a Web Worker in the browser: a large molecule can take
  * hundreds of milliseconds and the call is synchronous.
  */
-import createMeganeRDKitModule from "./dist/megane-rdkit.mjs";
+import createRDKitWasmModule from "./dist/rdkit-wasm.mjs";
 
 /** Deterministic by default so the same sketch embeds to the same geometry. */
 const DEFAULT_OPTIONS = { randomSeed: 42 };
@@ -16,7 +16,7 @@ const DEFAULT_OPTIONS = { randomSeed: 42 };
  *   `{ locateFile: (path) => url }` to tell the glue where the .wasm lives.
  */
 export async function loadRDKit(moduleOptions = {}) {
-  const module = await createMeganeRDKitModule(moduleOptions);
+  const module = await createRDKitWasmModule(moduleOptions);
   return {
     /** RDKit release string, e.g. "2026.03.6". */
     version: () => module.version(),

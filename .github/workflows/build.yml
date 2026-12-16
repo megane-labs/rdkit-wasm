@@ -16,12 +16,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: megane-rdkit-${{ github.ref }}
+  group: rdkit-wasm-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build megane-rdkit.wasm
+    name: Build rdkit-wasm.wasm
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .deps
-          key: megane-rdkit-deps-${{ github.event.repository.name }}-${{ runner.os }}-${{ env.RDKIT_TAG }}-${{ env.BOOST_VERSION }}-${{ env.ZLIB_TAG }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('scripts/build.sh') }}
+          key: rdkit-wasm-deps-${{ github.event.repository.name }}-${{ runner.os }}-${{ env.RDKIT_TAG }}-${{ env.BOOST_VERSION }}-${{ env.ZLIB_TAG }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('scripts/build.sh') }}
 
       - name: Fetch dependencies
         run: bash scripts/build.sh deps
@@ -60,14 +60,14 @@ jobs:
       - name: Report size
         run: |
           ls -la dist
-          echo "megane-rdkit.wasm gzipped bytes: $(gzip -c dist/megane-rdkit.wasm | wc -c)"
+          echo "rdkit-wasm.wasm gzipped bytes: $(gzip -c dist/rdkit-wasm.wasm | wc -c)"
 
       - name: Check the npm tarball contents
         run: |
           npm pack --dry-run --json > pack.json
           node -e '
             const files = require("./pack.json")[0].files.map((f) => f.path);
-            for (const f of ["index.mjs", "index.d.ts", "dist/megane-rdkit.mjs", "dist/megane-rdkit.wasm", "LICENSE", "THIRD_PARTY_LICENSES.md"]) {
+            for (const f of ["index.mjs", "index.d.ts", "dist/rdkit-wasm.mjs", "dist/rdkit-wasm.wasm", "LICENSE", "THIRD_PARTY_LICENSES.md"]) {
               if (!files.includes(f)) { console.error(`missing from tarball: ${f}`); process.exit(1); }
             }
             console.log(files.join("\n"));
@@ -75,8 +75,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: megane-rdkit-${{ env.RDKIT_TAG }}
+          name: rdkit-wasm-${{ env.RDKIT_TAG }}
           path: |
-            dist/megane-rdkit.mjs
-            dist/megane-rdkit.wasm
+            dist/rdkit-wasm.mjs
+            dist/rdkit-wasm.wasm
           if-no-files-found: error

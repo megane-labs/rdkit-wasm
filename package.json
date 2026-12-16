@@ -1,7 +1,7 @@
 {
-  "name": "megane-rdkit",
-  "version": "0.1.0",
-  "description": "RDKit compiled to WebAssembly for megane: ETKDG conformer embedding and MMFF/UFF minimisation today, more RDKit features as megane needs them",
+  "name": "rdkit-wasm",
+  "version": "0.2.0",
+  "description": "RDKit compiled to WebAssembly: ETKDG conformer embedding and MMFF/UFF minimisation, with more RDKit features than RDKit.js MinimalLib",
   "license": "BSD-3-Clause",
   "type": "module",
   "main": "index.mjs",
@@ -11,16 +11,16 @@
       "types": "./index.d.ts",
       "import": "./index.mjs"
     },
-    "./dist/megane-rdkit.mjs": "./dist/megane-rdkit.mjs",
-    "./dist/megane-rdkit.wasm": "./dist/megane-rdkit.wasm",
+    "./dist/rdkit-wasm.mjs": "./dist/rdkit-wasm.mjs",
+    "./dist/rdkit-wasm.wasm": "./dist/rdkit-wasm.wasm",
     "./package.json": "./package.json"
   },
   "sideEffects": false,
   "files": [
     "index.mjs",
     "index.d.ts",
-    "dist/megane-rdkit.mjs",
-    "dist/megane-rdkit.wasm",
+    "dist/rdkit-wasm.mjs",
+    "dist/rdkit-wasm.wasm",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_LICENSES.md"
@@ -34,7 +34,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/hodakamori/megane-rdkit.git"
+    "url": "https://github.com/megane-labs/rdkit-wasm.git"
   },
   "keywords": [
     "rdkit",
@@ -47,8 +47,8 @@
     "uff",
     "megane"
   ],
-  "homepage": "https://github.com/hodakamori/megane-rdkit#readme",
-  "bugs": "https://github.com/hodakamori/megane-rdkit/issues",
+  "homepage": "https://github.com/megane-labs/rdkit-wasm#readme",
+  "bugs": "https://github.com/megane-labs/rdkit-wasm/issues",
   "publishConfig": {
     "access": "public",
     "provenance": true

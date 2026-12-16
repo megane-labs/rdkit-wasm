@@ -1,6 +1,6 @@
 # Third-party licenses
 
-`dist/megane-rdkit.wasm` statically links the libraries below. Their licence
+`dist/rdkit-wasm.wasm` statically links the libraries below. Their licence
 terms apply to every redistribution of that binary, alongside this package's
 own `LICENSE`. The versions are the ones pinned in `scripts/build.sh`.
 
@@ -63,7 +63,7 @@ no further obligation. Text: https://www.mozilla.org/MPL/2.0/
 
 ## Emscripten runtime
 
-The JavaScript glue in `dist/megane-rdkit.mjs` and the runtime support
+The JavaScript glue in `dist/rdkit-wasm.mjs` and the runtime support
 compiled into the binary come from Emscripten (`EMSDK_VERSION`), MIT /
 University of Illinois-NCSA dual licence:
 https://github.com/emscripten-core/emscripten/blob/main/LICENSE
