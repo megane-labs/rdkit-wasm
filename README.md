@@ -119,8 +119,8 @@ release cadence is independent of theirs.
 
 Releases are cut by pushing a version tag; `.github/workflows/publish.yml`
 builds the module from the pinned toolchain, checks the tarball, publishes
-to npm with provenance and attaches the tarball and `dist/` files to a GitHub
-release.
+to npm with provenance and attaches the tarball, the `dist/` files and their
+`SHA256SUMS` to a GitHub release.
 
 ```bash
 npm version 0.3.0 --no-git-tag-version     # bump package.json
@@ -129,13 +129,39 @@ git tag v0.3.0
 git push origin main v0.3.0
 ```
 
-The tag must equal `v` + the `package.json` version or the workflow stops
-before building. Authentication is npm trusted publishing (OIDC) once it is
-configured for the package on npmjs.com; until then the workflow uses the
-`NPM_TOKEN` repository secret (a granular access token with publish rights).
-The package follows semver for the wrapper's own API; the RDKit release it
-embeds is reported by `rdkit.version()` and pinned by `RDKIT_TAG` in
-`scripts/build.sh`.
+The tag must equal `v` + the `package.json` version, and the version must not
+be on npm yet, or the workflow stops before building. The package follows
+semver for the wrapper's own API; the RDKit release it embeds is reported by
+`rdkit.version()` and pinned by `RDKIT_TAG` in `scripts/build.sh`.
+
+### CI security
+
+- **No npm token.** Publishing uses npm trusted publishing (OIDC) only:
+  npmjs.com → `rdkit-wasm` → Settings → Trusted publishing trusts
+  `megane-labs/rdkit-wasm`, workflow `publish.yml`, environment `npm`.
+  Provenance is attached automatically.
+- **Build where nothing can be published, publish where nothing is built.**
+  emsdk, Boost and RDKit are compiled in a job with a read-only token and no
+  `id-token: write`; only the packed tarball reaches the publish job, and only
+  the release job may write to the repository.
+- **No build cache in releases.** `build.yml` caches `.deps` for pull requests
+  and `main`; `publish.yml` builds from scratch so nothing a pull request
+  wrote can reach a release.
+- **Pinned inputs.** Actions are pinned to commit SHAs (Dependabot keeps them
+  current), emsdk is cloned at the `EMSDK_VERSION` tag, RDKit, zlib and Eigen
+  at their release tags, and the Boost tarball is checked against its
+  published SHA-256. Checkouts do not persist credentials.
+
+Repository settings that go with this (Settings → Environments / Rules):
+the `npm` environment allows deployments from `v*` tags only, and a tag
+ruleset lets only maintainers create `v*` tags.
+
+The first publish of a new package name cannot use trusted publishing (npm
+configures it per existing package). Run the workflow by hand
+(Actions → publish → Run workflow), download its `release` artifact, publish
+the tarball from a maintainer's machine with
+`npm publish rdkit-wasm-<version>.tgz --access public`, then configure
+trusted publishing for later releases.
 
 ## Licensing
 
