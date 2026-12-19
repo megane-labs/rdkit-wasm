@@ -1,30 +1,40 @@
 name: publish
 
-# Publishes the package to npm when a version tag is pushed, and attaches the
+# Publishes rdkit-wasm to npm when a version tag is pushed and attaches the
 # built module to a GitHub release. The tag must match package.json's version:
 #
-#   npm version 0.2.0 --no-git-tag-version   # or edit package.json by hand
-#   git commit -am "chore: release 0.2.0" && git tag v0.2.0
-#   git push origin main v0.2.0
+#   npm version 0.3.0 --no-git-tag-version   # or edit package.json by hand
+#   git commit -am "chore: release 0.3.0" && git tag v0.3.0
+#   git push origin main v0.3.0
 #
-# dist/ is never committed, so the module is built here from the same pinned
-# toolchain as build.yml before it is packed. Authentication is npm Trusted
-# Publishing (OIDC, id-token: write) when it is configured for the package on
-# npmjs.com; until then, or as a fallback, an NPM_TOKEN repository secret is
-# used (a granular access token with publish rights and 2FA bypass).
+# Authentication is npm trusted publishing (OIDC) only: there is no npm token
+# in this repository. npmjs.com trusts this exact workflow file (publish.yml)
+# in megane-labs/rdkit-wasm, running in the `npm` environment, and attaches
+# provenance automatically.
+#
+# Build where nothing can be published, publish where nothing is built: the
+# module is compiled (emsdk, Boost, RDKit: a lot of third-party code) in a job
+# that has a read-only token and cannot mint an OIDC token, without the build
+# cache that pull requests also write to. Only the packed tarball reaches the
+# publish job, and only the release job can write to the repository.
 
 on:
   push:
     tags: ["v*"]
+  # A manual run builds and packs only (the publish and release jobs need a
+  # tag push); the `release` artifact is what a first, manual publish uploads.
   workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Publish megane-rdkit
+  build:
+    name: Build and pack rdkit-wasm
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -33,63 +43,112 @@ jobs:
       ZLIB_TAG: v1.3.1
       EMSDK_VERSION: 6.0.9
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
 
-      - name: Use an npm that supports trusted publishing
-        run: npm install -g npm@latest && npm --version
-
       - name: Check the tag matches package.json
         if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
           version="$(node -p "require('./package.json').version")"
-          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${version}" >&2
+          if [ "$TAG" != "v${version}" ]; then
+            echo "::error::Tag $TAG does not match package.json version ${version}"
+            exit 1
+          fi
+
+      - name: Check the version is not on npm yet
+        run: |
+          spec="$(node -p "const p = require('./package.json'); p.name + '@' + p.version")"
+          if npm view "$spec" version 2>/dev/null; then
+            echo "::error::$spec is already published"
             exit 1
           fi
 
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build libeigen3-dev
 
-      - name: Cache toolchain and RDKit build tree
-        uses: actions/cache@v4
-        with:
-          path: .deps
-          key: megane-rdkit-deps-${{ github.event.repository.name }}-${{ runner.os }}-${{ env.RDKIT_TAG }}-${{ env.BOOST_VERSION }}-${{ env.ZLIB_TAG }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('scripts/build.sh') }}
-
+      # No cache: the RDKit build from scratch is slow, but a cache written by
+      # a pull request run must not be able to change what gets published.
       - name: Build
         run: bash scripts/build.sh
 
       - name: Pack
         run: |
-          npm pack
-          tar tzf megane-rdkit-*.tgz | tee pack.txt
-          grep -q 'package/dist/megane-rdkit.wasm' pack.txt
-          grep -q 'package/dist/megane-rdkit.mjs' pack.txt
+          mkdir -p release
+          npm pack --pack-destination release
+          tar tzf release/rdkit-wasm-*.tgz | tee pack.txt
+          grep -q 'package/dist/rdkit-wasm.wasm' pack.txt
+          grep -q 'package/dist/rdkit-wasm.mjs' pack.txt
           grep -q 'package/THIRD_PARTY_LICENSES.md' pack.txt
+          cp dist/rdkit-wasm.mjs dist/rdkit-wasm.wasm release/
+          (cd release && sha256sum * | tee SHA256SUMS)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Trusted publishing needs npm >= 11.5.1; Node 24 ships npm 11.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Check npm supports trusted publishing
+        run: |
+          node -e '
+            const [a, b, c] = process.argv[1].split(".").map(Number);
+            if (a * 1e6 + b * 1e3 + c < 11005001) {
+              console.error(`::error::npm ${process.argv[1]} is older than 11.5.1 and cannot use trusted publishing`);
+              process.exit(1);
+            }
+          ' "$(npm --version)"
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: release
 
       - name: Publish to npm
-        if: github.event_name == 'push'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -n "$NPM_TOKEN" ]; then
-            echo "Authenticating with the NPM_TOKEN secret"
-            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
-          else
-            echo "No NPM_TOKEN secret: relying on npm trusted publishing (OIDC)"
-          fi
-          npm publish megane-rdkit-*.tgz
+        run: npm publish release/rdkit-wasm-*.tgz --access public
 
-      - name: GitHub release
-        if: github.event_name == 'push'
+  release:
+    name: GitHub release
+    if: github.event_name == 'push'
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: release
+
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          RDKIT_TAG: Release_2026_03_6
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME}" \
-            --notes "megane-rdkit ${GITHUB_REF_NAME} (RDKit ${RDKIT_TAG}). Published to npm as megane-rdkit@${GITHUB_REF_NAME#v}." \
-            megane-rdkit-*.tgz dist/megane-rdkit.mjs dist/megane-rdkit.wasm
+          gh release create "$TAG" --verify-tag \
+            --title "$TAG" \
+            --notes "rdkit-wasm ${TAG} (RDKit ${RDKIT_TAG}). Published to npm as rdkit-wasm@${TAG#v}." \
+            release/*

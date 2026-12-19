@@ -5,6 +5,10 @@ name: build
 # cached on the pinned versions in scripts/build.sh; a cache hit only relinks
 # the wrapper. The repository name is part of the key because the cached
 # CMake build trees hold the absolute checkout path.
+#
+# Pull requests run here with a read-only token and no secrets; the cache is
+# never used by publish.yml, so nothing a pull request writes to it can reach
+# a release.
 
 on:
   pull_request:
@@ -16,12 +20,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: megane-rdkit-${{ github.ref }}
+  group: rdkit-wasm-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build megane-rdkit.wasm
+    name: Build rdkit-wasm.wasm
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -30,9 +34,11 @@ jobs:
       ZLIB_TAG: v1.3.1
       EMSDK_VERSION: 6.0.9
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
 
@@ -40,10 +46,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ninja-build libeigen3-dev
 
       - name: Cache toolchain and RDKit build tree
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
-          key: megane-rdkit-deps-${{ github.event.repository.name }}-${{ runner.os }}-${{ env.RDKIT_TAG }}-${{ env.BOOST_VERSION }}-${{ env.ZLIB_TAG }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('scripts/build.sh') }}
+          key: rdkit-wasm-deps-${{ github.event.repository.name }}-${{ runner.os }}-${{ env.RDKIT_TAG }}-${{ env.BOOST_VERSION }}-${{ env.ZLIB_TAG }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('scripts/build.sh') }}
 
       - name: Fetch dependencies
         run: bash scripts/build.sh deps
@@ -60,23 +66,23 @@ jobs:
       - name: Report size
         run: |
           ls -la dist
-          echo "megane-rdkit.wasm gzipped bytes: $(gzip -c dist/megane-rdkit.wasm | wc -c)"
+          echo "rdkit-wasm.wasm gzipped bytes: $(gzip -c dist/rdkit-wasm.wasm | wc -c)"
 
       - name: Check the npm tarball contents
         run: |
           npm pack --dry-run --json > pack.json
           node -e '
             const files = require("./pack.json")[0].files.map((f) => f.path);
-            for (const f of ["index.mjs", "index.d.ts", "dist/megane-rdkit.mjs", "dist/megane-rdkit.wasm", "LICENSE", "THIRD_PARTY_LICENSES.md"]) {
+            for (const f of ["index.mjs", "index.d.ts", "dist/rdkit-wasm.mjs", "dist/rdkit-wasm.wasm", "LICENSE", "THIRD_PARTY_LICENSES.md"]) {
               if (!files.includes(f)) { console.error(`missing from tarball: ${f}`); process.exit(1); }
             }
             console.log(files.join("\n"));
           '
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: megane-rdkit-${{ env.RDKIT_TAG }}
+          name: rdkit-wasm-${{ env.RDKIT_TAG }}
           path: |
-            dist/megane-rdkit.mjs
-            dist/megane-rdkit.wasm
+            dist/rdkit-wasm.mjs
+            dist/rdkit-wasm.wasm
           if-no-files-found: error

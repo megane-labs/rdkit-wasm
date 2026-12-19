@@ -8,7 +8,7 @@
 #   bash scripts/build.sh test       # node smoke test against dist/
 #
 # Everything downloaded or built lands under .deps (override with
-# MEGANE_RDKIT_DEPS_DIR) so a CI cache of that directory skips the RDKit build.
+# RDKIT_WASM_DEPS_DIR) so a CI cache of that directory skips the RDKit build.
 #
 # Sources are fetched with `git clone` rather than release tarballs: sandboxed
 # environments often allow git over HTTPS to github.com but block the
@@ -22,17 +22,25 @@
 #   ZLIB_TAG       zlib git tag                   (default v1.3.1)
 #   EIGEN_TAG      Eigen git tag, used only when  (default 3.4.0)
 #                  /usr/include/eigen3 is absent
-#   EMSDK_VERSION  Emscripten SDK release         (default 6.0.9)
+#   EMSDK_VERSION  Emscripten SDK release         (default 6.0.9); emsdk
+#                  itself is cloned at the same tag
+#   BOOST_SHA256   checksum of the Boost tarball  (default: 1.87.0's)
 #   JOBS           parallel compile jobs          (default: nproc)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEPS="${MEGANE_RDKIT_DEPS_DIR:-$ROOT/.deps}"
+DEPS="${RDKIT_WASM_DEPS_DIR:-$ROOT/.deps}"
 RDKIT_TAG="${RDKIT_TAG:-Release_2026_03_6}"
 BOOST_VERSION="${BOOST_VERSION:-1.87.0}"
 ZLIB_TAG="${ZLIB_TAG:-v1.3.1}"
 EIGEN_TAG="${EIGEN_TAG:-3.4.0}"
 EMSDK_VERSION="${EMSDK_VERSION:-6.0.9}"
+# SHA-256 of boost_<version>.tar.bz2, as published next to it on
+# archives.boost.io (boost_<version>.tar.bz2.json). Required when BOOST_VERSION
+# is overridden.
+if [ "$BOOST_VERSION" = "1.87.0" ]; then
+  BOOST_SHA256="${BOOST_SHA256:-af57be25cb4c4f4b413ed692fe378affb4352ea50fbe294a11ef548f4d527d89}"
+fi
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 2)}"
 STEP="${1:-all}"
 
@@ -48,6 +56,7 @@ WRAPPER_BUILD="$ROOT/build"
 DIST="$ROOT/dist"
 
 log() { printf '\n==> %s\n' "$*"; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 generator_args() {
   if command -v ninja >/dev/null 2>&1; then echo "-G" "Ninja"; fi
@@ -72,7 +81,7 @@ step_deps() {
 
   if [ ! -x "$EMSDK_DIR/emsdk" ]; then
     log "Cloning emsdk"
-    git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$EMSDK_DIR"
+    git clone -q --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$EMSDK_DIR"
   fi
   if [ ! -f "$EMSDK_DIR/upstream/emscripten/emcc" ]; then
     log "Installing Emscripten $EMSDK_VERSION"
@@ -84,8 +93,13 @@ step_deps() {
     local underscore="${BOOST_VERSION//./_}"
     local tarball="$DEPS/boost_$underscore.tar.bz2"
     log "Fetching Boost $BOOST_VERSION (headers only)"
+    [ -n "${BOOST_SHA256:-}" ] || die "BOOST_VERSION=$BOOST_VERSION needs BOOST_SHA256 (see archives.boost.io)"
     [ -f "$tarball" ] || curl -sSfL --retry 3 -o "$tarball" \
       "https://archives.boost.io/release/$BOOST_VERSION/source/boost_$underscore.tar.bz2"
+    if ! echo "$BOOST_SHA256  $tarball" | sha256sum -c --quiet -; then
+      rm -f "$tarball"
+      die "Boost $BOOST_VERSION tarball does not match BOOST_SHA256 ($BOOST_SHA256)"
+    fi
     rm -rf "$DEPS/boost_$underscore"
     tar xjf "$tarball" -C "$DEPS"
     # RDKit only needs Boost headers once serialization/iostreams are off;
@@ -172,7 +186,7 @@ step_wrapper() {
     -Dboost_headers_DIR="$BOOST_PREFIX/lib/cmake/boost_headers-$BOOST_VERSION"
   cmake --build "$WRAPPER_BUILD" -j"$JOBS"
   mkdir -p "$DIST"
-  cp "$WRAPPER_BUILD/megane-rdkit.mjs" "$WRAPPER_BUILD/megane-rdkit.wasm" "$DIST/"
+  cp "$WRAPPER_BUILD/rdkit-wasm.mjs" "$WRAPPER_BUILD/rdkit-wasm.wasm" "$DIST/"
   ls -la "$DIST"
 }
 

@@ -1,4 +1,4 @@
-// Timing harness for dist/megane-rdkit.wasm: embed + minimise a few molecules
+// Timing harness for dist/rdkit-wasm.wasm: embed + minimise a few molecules
 // and print warm timings, so a build can be compared against RDKit in Python
 // (see README) or against another engine. Not a test; nothing is asserted.
 import { loadRDKit } from "../index.mjs";

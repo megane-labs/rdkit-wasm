@@ -1,4 +1,4 @@
-// megane-rdkit: RDKit compiled to WebAssembly for the browser.
+// rdkit-wasm: RDKit compiled to WebAssembly for the browser.
 //
 // A deliberately small Emscripten/embind surface over RDKit. Today it covers
 // 3D embedding: parse a molecule
@@ -6,7 +6,7 @@
 // conformers, relax them with MMFF94(s) or UFF, and hand the result back as
 // mol blocks. Everything crosses the JS boundary as strings (input, a JSON
 // options object, a JSON result) so no embind class lifetimes leak into the
-// caller. megane's Builder feeds the mol blocks straight into its existing
+// caller. megane's Builder, for one, feeds the mol blocks straight into its existing
 // MOL parser, so the host side never learns RDKit's object model.
 //
 // The official RDKit MinimalLib (RDKit.js) exposes only 2D coordinate
@@ -340,7 +340,7 @@ struct LogInit {
 
 }  // namespace
 
-EMSCRIPTEN_BINDINGS(megane_rdkit) {
+EMSCRIPTEN_BINDINGS(rdkit_wasm) {
   emscripten::function("version", &version);
   emscripten::function("setVerbose", &setVerbose);
   emscripten::function("embed", &embed);

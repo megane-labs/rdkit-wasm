@@ -1,4 +1,4 @@
-// Smoke test for dist/megane-rdkit.{mjs,wasm}: loads the module, embeds a few
+// Smoke test for dist/rdkit-wasm.{mjs,wasm}: loads the module, embeds a few
 // molecules from SMILES and from a flat mol block, and checks the geometry is
 // genuinely three-dimensional and the force field ran. Prints timings so a
 // build can be compared against RDKit in Python and against openchemlib-js.
